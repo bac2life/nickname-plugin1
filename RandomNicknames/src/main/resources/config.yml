@@ -1,3 +1,7 @@
+
 nicking-active: false
+random-skin-active: false
+
 safe-players: []
 custom-players: []
+safe-skin-players: []
