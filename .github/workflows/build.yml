@@ -19,10 +19,10 @@ jobs:
           java-version: '21'
 
       - name: Build plugin
-        run: mvn -B package --file randomnicknames/pom.xml
+        run: mvn -B package --file RandomNicknames/pom.xml
 
       - name: Upload plugin JAR
         uses: actions/upload-artifact@v4
         with:
           name: RandomNicknames
-          path: randomnicknames/target/*.jar
+          path: RandomNicknames/target/*.jar
