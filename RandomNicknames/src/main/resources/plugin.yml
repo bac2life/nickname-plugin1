@@ -8,8 +8,9 @@ commands:
   nickall:
     description: Apply random nicknames to all unprotected online players.
     permission: randomnicknames.admin
-  unnickall:
-    description: Restore original names for all online players.
+  unnick:
+    description: Restore everyone's or one player's original name.
+    usage: /unnick [player]
     permission: randomnicknames.admin
   safenick:
     description: Protect a player from random nicknames.
