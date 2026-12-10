@@ -122,14 +122,44 @@ for (Player player : Bukkit.getOnlinePlayers()) {
             sender.sendMessage(Component.text("Random nicknames applied to " + changed + " player(s)."));
             return true;
         }
-        if (cmd.equals("unnickall")) {
-            if (!sender.hasPermission("randomnicknames.admin")) return noPermission(sender);
-            nickingActive = false;
-            for (Player player : Bukkit.getOnlinePlayers()) restore(player);
-            nicknames.clear(); originalNames.clear(); usedNames.clear(); saveState();
-            sender.sendMessage(Component.text("All players' original display names have been restored."));
+if (cmd.equals("unnick")) {
+    if (!sender.hasPermission("randomnicknames.admin")) return noPermission(sender);
+
+    if (args.length == 0) {
+        nickingActive = false;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            restore(player);
+        }
+        nicknames.clear();
+        originalNames.clear();
+        usedNames.clear();
+        customPlayers.clear();
+        saveState();
+        sender.sendMessage(Component.text("Everyone has been unnicked."));
+        return true;
+    }
+
+    if (args.length == 1) {
+        Player target = Bukkit.getPlayerExact(args[0]);
+        if (target == null) {
+            sender.sendMessage(Component.text("Player must be online."));
             return true;
         }
+
+        UUID id = target.getUniqueId();
+        restore(target);
+        nicknames.remove(id);
+        customPlayers.remove(id);
+        safePlayers.add(id);
+        saveState();
+
+        sender.sendMessage(Component.text(target.getName() + " has been unnicked."));
+        return true;
+    }
+
+    sender.sendMessage(Component.text("Usage: /unnick [player]"));
+    return true;
+}
         if (cmd.equals("safenick") || cmd.equals("unsafenick")) {
             if (!sender.hasPermission("randomnicknames.admin")) return noPermission(sender);
             if (args.length != 1) { sender.sendMessage(Component.text("Usage: /" + cmd + " <player>")); return true; }
