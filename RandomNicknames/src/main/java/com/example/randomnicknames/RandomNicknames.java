@@ -112,11 +112,12 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             if (!sender.hasPermission("randomnicknames.admin")) return noPermission(sender);
             nickingActive = true;
             int changed = 0;
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                if (safePlayers.contains(player.getUniqueId())) continue;
-                String nick = nicknames.computeIfAbsent(player.getUniqueId(), id -> generateUniqueNick());
-                applyNick(player, nick); changed++;
-            }
+for (Player player : Bukkit.getOnlinePlayers()) {
+    if (safePlayers.contains(player.getUniqueId())) continue;
+    originalNames.putIfAbsent(player.getUniqueId(), player.getName());
+    String nick = nicknames.computeIfAbsent(player.getUniqueId(), id -> generateUniqueNick());
+    applyNick(player, nick); changed++;
+}
             saveState();
             sender.sendMessage(Component.text("Random nicknames applied to " + changed + " player(s)."));
             return true;
