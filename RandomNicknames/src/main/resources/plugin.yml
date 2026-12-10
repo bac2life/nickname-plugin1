@@ -1,0 +1,25 @@
+name: RandomNicknames
+version: 1.1.0
+main: com.example.randomnicknames.RandomNicknames
+api-version: '1.21.11'
+author: OpenAI
+description: Randomized player profile names, nametags, tab list and chat display.
+commands:
+  nickall:
+    description: Apply random nicknames to all unprotected online players.
+    permission: randomnicknames.admin
+  unnickall:
+    description: Restore original names for all online players.
+    permission: randomnicknames.admin
+  safenick:
+    description: Protect a player from random nicknames.
+    usage: /safenick <player>
+    permission: randomnicknames.admin
+  unsafenick:
+    description: Remove a player's nickname protection.
+    usage: /unsafenick <player>
+    permission: randomnicknames.admin
+permissions:
+  randomnicknames.admin:
+    description: Allows use of all RandomNicknames commands.
+    default: op
