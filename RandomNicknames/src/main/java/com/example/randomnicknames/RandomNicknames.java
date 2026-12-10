@@ -21,6 +21,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
     private final Map<UUID, String> nicknames = new ConcurrentHashMap<>();
     private final Map<UUID, String> originalNames = new ConcurrentHashMap<>();
     private final Set<UUID> safePlayers = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> customPlayers = ConcurrentHashMap.newKeySet();
     private final Set<String> usedNames = new HashSet<>();
     private volatile boolean nickingActive;
 
