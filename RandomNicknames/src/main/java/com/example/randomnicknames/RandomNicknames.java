@@ -180,7 +180,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         saveConfig();
     }
 
-    // Player join handling
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Bukkit.getScheduler().runTask(this, () -> {
@@ -294,7 +293,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         return false;
     }
 
-    // Remember original skin
     private void rememberOriginalSkin(Player player) {
         UUID id = player.getUniqueId();
 
@@ -311,7 +309,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         ));
     }
 
-    // Restore original skin
     private void restoreSkin(Player player) {
         UUID id = player.getUniqueId();
         SkinData saved = originalSkins.get(id);
@@ -342,7 +339,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         }
     }
 
-    // Apply random skin
     private void applyRandomSkin(Player player) {
         if (!randomSkinActive ||
             safeSkinPlayers.contains(player.getUniqueId())) {
@@ -381,9 +377,35 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
                 );
 
                 player.setPlayerProfile(targetProfile);
-                player.sendMessage(Component.text(
-                    "Your skin has been randomized."
-                ));
+
+                // Hide the player from everyone else.
+                for (Player viewer : Bukkit.getOnlinePlayers()) {
+                    if (!viewer.equals(player)) {
+                        viewer.hidePlayer(this, player);
+                    }
+                }
+
+                // Show the player again after a short delay.
+                Bukkit.getScheduler().runTaskLater(this, () -> {
+                    if (!player.isOnline()) {
+                        return;
+                    }
+
+                    for (Player viewer : Bukkit.getOnlinePlayers()) {
+                        if (!viewer.equals(player)) {
+                            viewer.showPlayer(this, player);
+                        }
+                    }
+
+                    player.sendMessage(Component.text(
+                        "Your random skin has been applied!"
+                    ));
+
+                    getLogger().info(
+                        "Applied random skin from " + account +
+                        " to " + player.getName()
+                    );
+                }, 2L);
             });
         }).exceptionally(error -> {
             getLogger().warning("Could not fetch skin for " + account
@@ -405,7 +427,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return noPermission(sender);
         }
 
-        // /nickall
         if (cmd.equals("nickall")) {
             nickingActive = true;
             int changed = 0;
@@ -434,7 +455,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /unnick
         if (cmd.equals("unnick")) {
             if (args.length == 0) {
                 nickingActive = false;
@@ -484,7 +504,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /customnick
         if (cmd.equals("customnick")) {
             if (args.length != 2) {
                 sender.sendMessage(Component.text(
@@ -536,7 +555,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /safenick and /unsafenick
         if (cmd.equals("safenick") || cmd.equals("unsafenick")) {
             if (args.length != 1) {
                 sender.sendMessage(Component.text("Usage: /" + cmd + " <player>"));
@@ -585,7 +603,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /randomskin
         if (cmd.equals("randomskin")) {
             randomSkinActive = true;
             int changed = 0;
@@ -606,7 +623,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /unrandomskin
         if (cmd.equals("unrandomskin")) {
             randomSkinActive = false;
             int restored = 0;
@@ -625,7 +641,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /saferandomskin and /unsaferandomskin
         if (cmd.equals("saferandomskin") || cmd.equals("unsaferandomskin")) {
             if (args.length != 1) {
                 sender.sendMessage(Component.text(
