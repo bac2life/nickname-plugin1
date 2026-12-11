@@ -2,6 +2,7 @@
 package com.example.randomnicknames;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
@@ -22,6 +23,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
     private final Map<UUID, String> nicknames = new ConcurrentHashMap<>();
     private final Map<UUID, String> originalNames = new ConcurrentHashMap<>();
+
     private final Set<UUID> safePlayers = ConcurrentHashMap.newKeySet();
     private final Set<UUID> customPlayers = ConcurrentHashMap.newKeySet();
     private final Set<String> usedNames = ConcurrentHashMap.newKeySet();
@@ -165,7 +167,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             applyNick(player, nick);
 
             event.joinMessage(
-                Component.text(nick + " joined the game")
+                Component.text(nick + " joined the game", NamedTextColor.YELLOW)
             );
 
             saveState();
