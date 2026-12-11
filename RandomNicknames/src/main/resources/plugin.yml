@@ -1,10 +1,10 @@
 
 name: RandomNicknames
-version: 1.3.0
+version: 1.4.0
 main: com.example.randomnicknames.RandomNicknames
 api-version: '1.21'
 author: bac2life
-description: Random and custom player nicknames and skins.
+description: Random and custom player nicknames.
 
 commands:
   nickall:
@@ -31,25 +31,12 @@ commands:
     usage: /customnick <player> <nickname>
     permission: randomnicknames.admin
 
-  randomskin:
-    description: Give unprotected online players random skins.
-    permission: randomnicknames.admin
-
-  unrandomskin:
-    description: Restore original skins.
-    permission: randomnicknames.admin
-
-  saferandomskin:
-    description: Protect a player from random skins.
-    usage: /saferandomskin <player>
-    permission: randomnicknames.admin
-
-  unsaferandomskin:
-    description: Remove random skin protection.
-    usage: /unsaferandomskin <player>
+  tphere:
+    description: Teleport a player to you using their nickname.
+    usage: /tphere <nickname>
     permission: randomnicknames.admin
 
 permissions:
   randomnicknames.admin:
-    description: Allows use of all nickname and skin commands.
+    description: Allows use of all nickname commands.
     default: op
