@@ -1,6 +1,6 @@
 
 name: RandomNicknames
-version: 1.4.0
+version: 1.5.0
 main: com.example.randomnicknames.RandomNicknames
 api-version: '1.21'
 author: bac2life
