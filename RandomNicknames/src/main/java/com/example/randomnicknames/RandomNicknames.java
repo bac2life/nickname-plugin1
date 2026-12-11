@@ -4,19 +4,17 @@ package com.example.randomnicknames;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.Scoreboard;
+import org.bukkit.Team;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.profile.PlayerTextures;
-import com.destroystokyo.paper.profile.PlayerProfile;
 
-import java.net.URL;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -24,18 +22,11 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
     private final Map<UUID, String> nicknames = new ConcurrentHashMap<>();
     private final Map<UUID, String> originalNames = new ConcurrentHashMap<>();
-
     private final Set<UUID> safePlayers = ConcurrentHashMap.newKeySet();
     private final Set<UUID> customPlayers = ConcurrentHashMap.newKeySet();
     private final Set<String> usedNames = ConcurrentHashMap.newKeySet();
 
-    private final Map<UUID, SkinData> originalSkins = new ConcurrentHashMap<>();
-    private final Set<UUID> safeSkinPlayers = ConcurrentHashMap.newKeySet();
-
     private volatile boolean nickingActive;
-    private volatile boolean randomSkinActive;
-
-    private record SkinData(String url, String model) {}
 
     private static final String[] LEFT = {
         "bio", "flame", "pixel", "shadow", "void", "frost",
@@ -57,19 +48,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         "ice", "leaf", "stone", "ace"
     };
 
-    private static final String[] SKIN_ACCOUNTS = {
-        "Notch", "jeb_", "Dream", "Technoblade",
-        "CaptainSparklez", "DanTDM", "Skeppy",
-        "GeorgeNotFound", "Sapnap", "BadBoyHalo",
-        "TommyInnit", "Tubbo", "Ranboo",
-        "WilburSoot", "Philza", "Purpled",
-        "Fruitberries", "Illumina", "ClownPierce",
-        "Grian", "MumboJumbo", "GoodTimesWithScar",
-        "SmallishBeans", "LDShadowLady", "ImpulseSV",
-        "EthosLab", "VintageBeef", "Keralis",
-        "Stampylonghead", "PopularMMOs", "PrestonPlayz"
-    };
-
     @Override
     public void onEnable() {
         saveDefaultConfig();
@@ -79,31 +57,25 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             applyIfNeeded(player);
-
-            if (randomSkinActive && !safeSkinPlayers.contains(player.getUniqueId())) {
-                applyRandomSkin(player);
-            }
         }
 
         getLogger().info("RandomNicknames enabled.");
     }
 
     private void loadState() {
-        FileConfiguration c = getConfig();
+        var config = getConfig();
 
-        nickingActive = c.getBoolean("nicking-active", false);
-        randomSkinActive = c.getBoolean("random-skin-active", false);
+        nickingActive = config.getBoolean("nicking-active", false);
 
-        loadUuidSet(c.getStringList("safe-players"), safePlayers);
-        loadUuidSet(c.getStringList("custom-players"), customPlayers);
-        loadUuidSet(c.getStringList("safe-skin-players"), safeSkinPlayers);
+        loadUuidSet(config.getStringList("safe-players"), safePlayers);
+        loadUuidSet(config.getStringList("custom-players"), customPlayers);
 
-        if (c.isConfigurationSection("nicknames")) {
+        if (config.isConfigurationSection("nicknames")) {
             for (String key : Objects.requireNonNull(
-                    c.getConfigurationSection("nicknames")).getKeys(false)) {
+                    config.getConfigurationSection("nicknames")).getKeys(false)) {
                 try {
                     UUID id = UUID.fromString(key);
-                    String nick = c.getString("nicknames." + key);
+                    String nick = config.getString("nicknames." + key);
 
                     if (nick != null) {
                         nicknames.put(id, nick);
@@ -113,29 +85,16 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             }
         }
 
-        if (c.isConfigurationSection("original-names")) {
+        if (config.isConfigurationSection("original-names")) {
             for (String key : Objects.requireNonNull(
-                    c.getConfigurationSection("original-names")).getKeys(false)) {
+                    config.getConfigurationSection("original-names")).getKeys(false)) {
                 try {
                     UUID id = UUID.fromString(key);
-                    String original = c.getString("original-names." + key);
+                    String original = config.getString("original-names." + key);
 
                     if (original != null) {
                         originalNames.put(id, original);
                     }
-                } catch (IllegalArgumentException ignored) {}
-            }
-        }
-
-        if (c.isConfigurationSection("original-skins")) {
-            for (String key : Objects.requireNonNull(
-                    c.getConfigurationSection("original-skins")).getKeys(false)) {
-                try {
-                    UUID id = UUID.fromString(key);
-                    String url = c.getString("original-skins." + key + ".url", "");
-                    String model = c.getString("original-skins." + key + ".model", "CLASSIC");
-
-                    originalSkins.put(id, new SkinData(url, model));
                 } catch (IllegalArgumentException ignored) {}
             }
         }
@@ -151,14 +110,12 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
     private void saveState() {
         getConfig().set("nicking-active", nickingActive);
-        getConfig().set("random-skin-active", randomSkinActive);
 
         getConfig().set("safe-players",
             safePlayers.stream().map(UUID::toString).toList());
+
         getConfig().set("custom-players",
             customPlayers.stream().map(UUID::toString).toList());
-        getConfig().set("safe-skin-players",
-            safeSkinPlayers.stream().map(UUID::toString).toList());
 
         getConfig().set("nicknames", null);
         for (var entry : nicknames.entrySet()) {
@@ -170,29 +127,14 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             getConfig().set("original-names." + entry.getKey(), entry.getValue());
         }
 
-        getConfig().set("original-skins", null);
-        for (var entry : originalSkins.entrySet()) {
-            String path = "original-skins." + entry.getKey();
-            getConfig().set(path + ".url", entry.getValue().url());
-            getConfig().set(path + ".model", entry.getValue().model());
-        }
-
         saveConfig();
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Bukkit.getScheduler().runTask(this, () -> {
-            Player player = event.getPlayer();
-
-            applyIfNeeded(player);
-
-            UUID id = player.getUniqueId();
-
-            if (safeSkinPlayers.contains(id) || !randomSkinActive) {
-                restoreSkin(player);
-            } else {
-                applyRandomSkin(player);
+            if (event.getPlayer().isOnline()) {
+                applyIfNeeded(event.getPlayer());
             }
         });
     }
@@ -201,6 +143,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         UUID id = player.getUniqueId();
 
         if (safePlayers.contains(id)) {
+            restore(player);
             return;
         }
 
@@ -215,6 +158,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         }
 
         if (!nickingActive) {
+            restore(player);
             return;
         }
 
@@ -229,26 +173,47 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
     }
 
     private void applyNick(Player player, String nick) {
-        PlayerProfile profile = player.getPlayerProfile();
-        profile.setName(nick);
-        player.setPlayerProfile(profile);
+        // Keep the real Minecraft profile name unchanged.
+        // This allows normal player targeting and teleport commands.
 
         Component name = Component.text(nick);
+
         player.playerListName(name);
         player.displayName(name);
+
+        // Use a scoreboard team to display the nickname above the player's head.
+        Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
+
+        String teamName = getTeamName(player);
+        Team oldTeam = scoreboard.getTeam(teamName);
+
+        if (oldTeam != null) {
+            oldTeam.unregister();
+        }
+
+        Team team = scoreboard.registerNewTeam(teamName);
+        team.addEntry(player.getName());
+        team.prefix(name);
+        team.setOption(
+            Team.Option.NAME_TAG_VISIBILITY,
+            Team.OptionStatus.ALWAYS
+        );
     }
 
     private void restore(Player player) {
-        String originalName = originalNames.getOrDefault(
-            player.getUniqueId(), player.getName()
-        );
-
-        PlayerProfile profile = player.getPlayerProfile();
-        profile.setName(originalName);
-        player.setPlayerProfile(profile);
-
         player.playerListName(null);
-        player.displayName(Component.text(originalName));
+        player.displayName(Component.text(player.getName()));
+
+        Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
+        Team team = scoreboard.getTeam(getTeamName(player));
+
+        if (team != null) {
+            team.unregister();
+        }
+    }
+
+    private String getTeamName(Player player) {
+        return "rn" + player.getUniqueId().toString().replace("-", "").substring(0, 13);
     }
 
     private String generateUniqueNick() {
@@ -293,125 +258,20 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         return false;
     }
 
-    private void rememberOriginalSkin(Player player) {
-        UUID id = player.getUniqueId();
+    private Player findNick(String nick) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            String playerNick = nicknames.get(player.getUniqueId());
 
-        if (originalSkins.containsKey(id)) {
-            return;
+            if (playerNick != null && playerNick.equalsIgnoreCase(nick)) {
+                return player;
+            }
+
+            if (player.getName().equalsIgnoreCase(nick)) {
+                return player;
+            }
         }
 
-        PlayerProfile profile = player.getPlayerProfile();
-        URL skin = profile.getTextures().getSkin();
-
-        originalSkins.put(id, new SkinData(
-            skin == null ? "" : skin.toString(),
-            profile.getTextures().getSkinModel().name()
-        ));
-    }
-
-    private void restoreSkin(Player player) {
-        UUID id = player.getUniqueId();
-        SkinData saved = originalSkins.get(id);
-
-        if (saved == null) {
-            return;
-        }
-
-        try {
-            PlayerProfile profile = player.getPlayerProfile();
-
-            URL url = saved.url().isEmpty()
-                ? null
-                : new URL(saved.url());
-
-            PlayerTextures.SkinModel model =
-                PlayerTextures.SkinModel.valueOf(saved.model());
-
-            profile.getTextures().setSkin(url, model);
-            player.setPlayerProfile(profile);
-
-            originalSkins.remove(id);
-            saveState();
-
-        } catch (Exception exception) {
-            getLogger().warning("Could not restore skin for " + player.getName()
-                + ": " + exception.getMessage());
-        }
-    }
-
-    private void applyRandomSkin(Player player) {
-        if (!randomSkinActive ||
-            safeSkinPlayers.contains(player.getUniqueId())) {
-            return;
-        }
-
-        rememberOriginalSkin(player);
-        saveState();
-
-        String account = SKIN_ACCOUNTS[
-            new Random().nextInt(SKIN_ACCOUNTS.length)
-        ];
-
-        PlayerProfile sourceProfile = Bukkit.createProfile(account);
-
-        sourceProfile.update().thenAccept(updatedProfile -> {
-            Bukkit.getScheduler().runTask(this, () -> {
-                if (!randomSkinActive ||
-                    !player.isOnline() ||
-                    safeSkinPlayers.contains(player.getUniqueId())) {
-                    return;
-                }
-
-                URL skin = updatedProfile.getTextures().getSkin();
-
-                if (skin == null) {
-                    getLogger().warning("No skin found for " + account);
-                    return;
-                }
-
-                PlayerProfile targetProfile = player.getPlayerProfile();
-
-                targetProfile.getTextures().setSkin(
-                    skin,
-                    updatedProfile.getTextures().getSkinModel()
-                );
-
-                player.setPlayerProfile(targetProfile);
-
-                // Hide the player from everyone else.
-                for (Player viewer : Bukkit.getOnlinePlayers()) {
-                    if (!viewer.equals(player)) {
-                        viewer.hidePlayer(this, player);
-                    }
-                }
-
-                // Show the player again after a short delay.
-                Bukkit.getScheduler().runTaskLater(this, () -> {
-                    if (!player.isOnline()) {
-                        return;
-                    }
-
-                    for (Player viewer : Bukkit.getOnlinePlayers()) {
-                        if (!viewer.equals(player)) {
-                            viewer.showPlayer(this, player);
-                        }
-                    }
-
-                    player.sendMessage(Component.text(
-                        "Your random skin has been applied!"
-                    ));
-
-                    getLogger().info(
-                        "Applied random skin from " + account +
-                        " to " + player.getName()
-                    );
-                }, 2L);
-            });
-        }).exceptionally(error -> {
-            getLogger().warning("Could not fetch skin for " + account
-                + ": " + error.getMessage());
-            return null;
-        });
+        return null;
     }
 
     @Override
@@ -424,7 +284,10 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         String cmd = command.getName().toLowerCase(Locale.ROOT);
 
         if (!sender.hasPermission("randomnicknames.admin")) {
-            return noPermission(sender);
+            sender.sendMessage(Component.text(
+                "You don't have permission to use this command."
+            ));
+            return true;
         }
 
         if (cmd.equals("nickall")) {
@@ -603,93 +466,49 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        if (cmd.equals("randomskin")) {
-            randomSkinActive = true;
-            int changed = 0;
-
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                if (safeSkinPlayers.contains(player.getUniqueId())) {
-                    continue;
-                }
-
-                applyRandomSkin(player);
-                changed++;
-            }
-
-            saveState();
-            sender.sendMessage(Component.text(
-                "Random skins are being applied to " + changed + " player(s)."
-            ));
-            return true;
-        }
-
-        if (cmd.equals("unrandomskin")) {
-            randomSkinActive = false;
-            int restored = 0;
-
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                if (originalSkins.containsKey(player.getUniqueId())) {
-                    restoreSkin(player);
-                    restored++;
-                }
-            }
-
-            saveState();
-            sender.sendMessage(Component.text(
-                "Restoring original skins for " + restored + " player(s)."
-            ));
-            return true;
-        }
-
-        if (cmd.equals("saferandomskin") || cmd.equals("unsaferandomskin")) {
+        if (cmd.equals("tphere")) {
             if (args.length != 1) {
+                sender.sendMessage(Component.text("Usage: /tphere <nickname>"));
+                return true;
+            }
+
+            if (!(sender instanceof Player playerSender)) {
+                sender.sendMessage(Component.text("Only a player can use this command."));
+                return true;
+            }
+
+            Player target = findNick(args[0]);
+
+            if (target == null) {
                 sender.sendMessage(Component.text(
-                    "Usage: /" + cmd + " <player>"
+                    "No online player found with that nickname."
                 ));
                 return true;
             }
 
-            Player online = Bukkit.getPlayerExact(args[0]);
-            OfflinePlayer target = online != null
-                ? online
-                : Bukkit.getOfflinePlayer(args[0]);
-
-            UUID id = target.getUniqueId();
-
-            if (cmd.equals("saferandomskin")) {
-                safeSkinPlayers.add(id);
-
-                if (online != null) {
-                    restoreSkin(online);
-                }
-
-                sender.sendMessage(Component.text(
-                    args[0] + " is now protected from random skins."
-                ));
-            } else {
-                safeSkinPlayers.remove(id);
-
-                sender.sendMessage(Component.text(
-                    args[0] + " is no longer protected from random skins."
-                ));
-
-                if (online != null && randomSkinActive) {
-                    applyRandomSkin(online);
-                }
+            if (target.equals(playerSender)) {
+                sender.sendMessage(Component.text("You cannot teleport yourself to yourself."));
+                return true;
             }
 
-            saveState();
+            target.teleport(playerSender.getLocation());
+
+            sender.sendMessage(Component.text(
+                "Teleported " + nicknames.getOrDefault(
+                    target.getUniqueId(), target.getName()
+                ) + " to you."
+            ));
+
+            target.sendMessage(Component.text(
+                "You were teleported to " + nicknames.getOrDefault(
+                    playerSender.getUniqueId(), playerSender.getName()
+                ) + "."
+            ));
+
             return true;
         }
 
         return false;
-    }
-
-    private boolean noPermission(CommandSender sender) {
-        sender.sendMessage(Component.text(
-            "You don't have permission to use this command."
-        ));
-        return true;
     }
 
     @EventHandler
