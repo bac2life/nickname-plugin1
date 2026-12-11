@@ -153,14 +153,20 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         String nick = null;
 
         if (customPlayers.contains(id)) {
+            // Custom nicknames stay the same after rejoining.
             nick = nicknames.get(id);
         } else if (nickingActive) {
-            originalNames.putIfAbsent(id, player.getName());
+            // Remove the previous random nickname.
+            String oldNick = nicknames.remove(id);
 
-            nick = nicknames.computeIfAbsent(
-                id,
-                ignored -> generateUniqueNick()
-            );
+            if (oldNick != null) {
+                usedNames.remove(oldNick.toLowerCase(Locale.ROOT));
+            }
+
+            // Generate a completely new random nickname.
+            originalNames.putIfAbsent(id, player.getName());
+            nick = generateUniqueNick();
+            nicknames.put(id, nick);
         }
 
         if (nick != null) {
