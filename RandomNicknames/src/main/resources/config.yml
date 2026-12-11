@@ -1,5 +1,17 @@
 
+# RandomNicknames configuration
+
+# Whether random nicknames are currently enabled.
 nicking-active: false
 
+# Players protected from receiving nicknames.
 safe-players: []
+
+# Players with custom nicknames.
 custom-players: []
+
+# Saved nicknames (automatically managed by the plugin).
+nicknames: {}
+
+# Original player names (automatically managed by the plugin).
+original-names: {}
