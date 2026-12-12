@@ -178,7 +178,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         if (nick != null) {
             applyNick(player, nick);
 
-            // Fake nickname join messages ALWAYS remain enabled.
             event.joinMessage(
                 Component.text(nick + " joined the game", NamedTextColor.YELLOW)
             );
@@ -332,7 +331,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /nick <player>
         if (cmd.equals("nick")) {
             if (args.length != 1) {
                 sender.sendMessage(Component.text("Usage: /nick <player>"));
@@ -348,6 +346,10 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
             UUID id = target.getUniqueId();
 
+            // Protected players stay protected, but no message is sent.
+            if (safePlayers.contains(id)) {
+                return true;
+            }
 
             removeOldNickname(id);
             originalNames.putIfAbsent(id, target.getName());
@@ -367,7 +369,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /nickall
         if (cmd.equals("nickall")) {
             nickingActive = true;
 
@@ -401,7 +402,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /unnick or /unnick <player>
         if (cmd.equals("unnick")) {
             if (args.length == 0) {
                 nickingActive = false;
@@ -453,7 +453,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /customnick <player> <nickname>
         if (cmd.equals("customnick")) {
             if (args.length != 2) {
                 sender.sendMessage(Component.text(
@@ -489,6 +488,10 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
                 return true;
             }
 
+            // Protected players stay protected, but no message is sent.
+            if (safePlayers.contains(id)) {
+                return true;
+            }
 
             originalNames.putIfAbsent(id, target.getName());
             removeOldNickname(id);
@@ -508,7 +511,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
-        // /safenick and /unsafenick
         if (cmd.equals("safenick") || cmd.equals("unsafenick")) {
             if (args.length != 1) {
                 sender.sendMessage(Component.text(
