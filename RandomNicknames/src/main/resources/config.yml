@@ -1,12 +1,10 @@
 
 nicking-active: false
+nick-clarification-enabled: true
 
 safe-players: []
-
 custom-players: []
-
 unnicked-players: []
 
 nicknames: {}
-
 original-names: {}
