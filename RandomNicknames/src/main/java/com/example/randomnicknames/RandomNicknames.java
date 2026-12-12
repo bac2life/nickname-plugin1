@@ -348,12 +348,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
             UUID id = target.getUniqueId();
 
-            if (safePlayers.contains(id)) {
-                sender.sendMessage(Component.text(
-                    "That player is protected by /safenick. Use /unsafenick first."
-                ));
-                return true;
-            }
 
             removeOldNickname(id);
             originalNames.putIfAbsent(id, target.getName());
@@ -495,12 +489,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
                 return true;
             }
 
-            if (safePlayers.contains(id)) {
-                sender.sendMessage(Component.text(
-                    "That player is protected by /safenick. Use /unsafenick first."
-                ));
-                return true;
-            }
 
             originalNames.putIfAbsent(id, target.getName());
             removeOldNickname(id);
