@@ -30,6 +30,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
     private final Set<String> usedNames = ConcurrentHashMap.newKeySet();
 
     private volatile boolean nickingActive;
+    private volatile boolean nickClarificationEnabled;
 
     private static final String[] LEFT = {
         "bio", "flame", "pixel", "shadow", "void", "frost",
@@ -69,6 +70,8 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         FileConfiguration c = getConfig();
 
         nickingActive = c.getBoolean("nicking-active", false);
+        nickClarificationEnabled =
+            c.getBoolean("nick-clarification-enabled", true);
 
         loadUuidList(c.getStringList("safe-players"), safePlayers);
         loadUuidList(c.getStringList("custom-players"), customPlayers);
@@ -117,6 +120,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
     private void saveState() {
         getConfig().set("nicking-active", nickingActive);
+        getConfig().set("nick-clarification-enabled", nickClarificationEnabled);
 
         getConfig().set("safe-players",
             safePlayers.stream().map(UUID::toString).toList());
@@ -138,6 +142,12 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         }
 
         saveConfig();
+    }
+
+    private void successMessage(CommandSender sender, String message) {
+        if (nickClarificationEnabled) {
+            sender.sendMessage(Component.text(message));
+        }
     }
 
     @EventHandler
@@ -168,6 +178,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         if (nick != null) {
             applyNick(player, nick);
 
+            // Fake nickname join messages ALWAYS remain enabled.
             event.joinMessage(
                 Component.text(nick + " joined the game", NamedTextColor.YELLOW)
             );
@@ -297,10 +308,31 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         String cmd = command.getName().toLowerCase(Locale.ROOT);
 
         if (!sender.hasPermission("randomnicknames.admin")) {
-            return noPermission(sender);
+            sender.sendMessage(Component.text(
+                "You don't have permission to use this command."
+            ));
+            return true;
         }
 
-        // /nick <player> - Give one player a random nickname.
+        if (cmd.equals("disablenickclarification")) {
+            nickClarificationEnabled = false;
+            saveState();
+            sender.sendMessage(Component.text(
+                "Nick clarification messages disabled."
+            ));
+            return true;
+        }
+
+        if (cmd.equals("enablenickclarification")) {
+            nickClarificationEnabled = true;
+            saveState();
+            sender.sendMessage(Component.text(
+                "Nick clarification messages enabled."
+            ));
+            return true;
+        }
+
+        // /nick <player>
         if (cmd.equals("nick")) {
             if (args.length != 1) {
                 sender.sendMessage(Component.text("Usage: /nick <player>"));
@@ -335,14 +367,13 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             applyNick(target, nick);
             saveState();
 
-            sender.sendMessage(Component.text(
-                target.getName() + " received the random nickname " + nick + "."
-            ));
+            successMessage(sender,
+                target.getName() + " received the random nickname " + nick + ".");
 
             return true;
         }
 
-        // /nickall - Nick everyone except protected or manually unnicked players.
+        // /nickall
         if (cmd.equals("nickall")) {
             nickingActive = true;
 
@@ -370,17 +401,14 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
             saveState();
 
-            sender.sendMessage(Component.text(
-                "Random nicknames applied to " + changed + " player(s)."
-            ));
+            successMessage(sender,
+                "Random nicknames applied to " + changed + " player(s).");
 
             return true;
         }
 
         // /unnick or /unnick <player>
         if (cmd.equals("unnick")) {
-
-            // Unnick everyone and turn off automatic nicking.
             if (args.length == 0) {
                 nickingActive = false;
 
@@ -396,10 +424,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
                 saveState();
 
-                sender.sendMessage(Component.text(
-                    "Everyone has been unnicked."
-                ));
-
+                successMessage(sender, "Everyone has been unnicked.");
                 return true;
             }
 
@@ -420,15 +445,12 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
                 originalNames.remove(id);
                 customPlayers.remove(id);
-
-                // Keep this player unnicked without adding them to safe-players.
                 unnickedPlayers.add(id);
 
                 saveState();
 
-                sender.sendMessage(Component.text(
-                    target.getName() + " has been unnicked."
-                ));
+                successMessage(sender,
+                    target.getName() + " has been unnicked.");
 
                 return true;
             }
@@ -492,9 +514,8 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             applyNick(target, nick);
             saveState();
 
-            sender.sendMessage(Component.text(
-                target.getName() + " now has the custom nickname " + nick + "."
-            ));
+            successMessage(sender,
+                target.getName() + " now has the custom nickname " + nick + ".");
 
             return true;
         }
@@ -528,16 +549,14 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
                 originalNames.remove(id);
 
-                sender.sendMessage(Component.text(
-                    args[0] + " is now protected from nicknames."
-                ));
+                successMessage(sender,
+                    args[0] + " is now protected from nicknames.");
 
             } else {
                 safePlayers.remove(id);
 
-                sender.sendMessage(Component.text(
-                    args[0] + " is no longer protected from nicknames."
-                ));
+                successMessage(sender,
+                    args[0] + " is no longer protected from nicknames.");
 
                 if (online != null && nickingActive &&
                     !unnickedPlayers.contains(id)) {
@@ -550,14 +569,6 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         }
 
         return false;
-    }
-
-    private boolean noPermission(CommandSender sender) {
-        sender.sendMessage(Component.text(
-            "You don't have permission to use this command."
-        ));
-
-        return true;
     }
 
     @EventHandler
