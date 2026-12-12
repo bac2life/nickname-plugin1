@@ -26,6 +26,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
     private final Set<UUID> safePlayers = ConcurrentHashMap.newKeySet();
     private final Set<UUID> customPlayers = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> unnickedPlayers = ConcurrentHashMap.newKeySet();
     private final Set<String> usedNames = ConcurrentHashMap.newKeySet();
 
     private volatile boolean nickingActive;
@@ -69,19 +70,9 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
         nickingActive = c.getBoolean("nicking-active", false);
 
-        for (String s : c.getStringList("safe-players")) {
-            try {
-                safePlayers.add(UUID.fromString(s));
-            } catch (IllegalArgumentException ignored) {
-            }
-        }
-
-        for (String s : c.getStringList("custom-players")) {
-            try {
-                customPlayers.add(UUID.fromString(s));
-            } catch (IllegalArgumentException ignored) {
-            }
-        }
+        loadUuidList(c.getStringList("safe-players"), safePlayers);
+        loadUuidList(c.getStringList("custom-players"), customPlayers);
+        loadUuidList(c.getStringList("unnicked-players"), unnickedPlayers);
 
         if (c.isConfigurationSection("nicknames")) {
             for (String key : Objects.requireNonNull(
@@ -115,18 +106,26 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         }
     }
 
+    private void loadUuidList(List<String> values, Set<UUID> target) {
+        for (String value : values) {
+            try {
+                target.add(UUID.fromString(value));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+    }
+
     private void saveState() {
         getConfig().set("nicking-active", nickingActive);
 
-        getConfig().set(
-            "safe-players",
-            safePlayers.stream().map(UUID::toString).toList()
-        );
+        getConfig().set("safe-players",
+            safePlayers.stream().map(UUID::toString).toList());
 
-        getConfig().set(
-            "custom-players",
-            customPlayers.stream().map(UUID::toString).toList()
-        );
+        getConfig().set("custom-players",
+            customPlayers.stream().map(UUID::toString).toList());
+
+        getConfig().set("unnicked-players",
+            unnickedPlayers.stream().map(UUID::toString).toList());
 
         getConfig().set("nicknames", null);
         for (var entry : nicknames.entrySet()) {
@@ -146,24 +145,21 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
 
-        if (safePlayers.contains(id)) {
+        if (safePlayers.contains(id) || unnickedPlayers.contains(id)) {
             return;
         }
 
         String nick = null;
 
         if (customPlayers.contains(id)) {
-            // Custom nicknames stay the same after rejoining.
             nick = nicknames.get(id);
         } else if (nickingActive) {
-            // Remove the previous random nickname.
             String oldNick = nicknames.remove(id);
 
             if (oldNick != null) {
                 usedNames.remove(oldNick.toLowerCase(Locale.ROOT));
             }
 
-            // Generate a completely new random nickname.
             originalNames.putIfAbsent(id, player.getName());
             nick = generateUniqueNick();
             nicknames.put(id, nick);
@@ -183,7 +179,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
     private void applyIfNeeded(Player player) {
         UUID id = player.getUniqueId();
 
-        if (safePlayers.contains(id)) {
+        if (safePlayers.contains(id) || unnickedPlayers.contains(id)) {
             return;
         }
 
@@ -283,6 +279,14 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
         return false;
     }
 
+    private void removeOldNickname(UUID id) {
+        String oldNick = nicknames.remove(id);
+
+        if (oldNick != null) {
+            usedNames.remove(oldNick.toLowerCase(Locale.ROOT));
+        }
+    }
+
     @Override
     public boolean onCommand(
         CommandSender sender,
@@ -296,6 +300,49 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return noPermission(sender);
         }
 
+        // /nick <player> - Give one player a random nickname.
+        if (cmd.equals("nick")) {
+            if (args.length != 1) {
+                sender.sendMessage(Component.text("Usage: /nick <player>"));
+                return true;
+            }
+
+            Player target = Bukkit.getPlayerExact(args[0]);
+
+            if (target == null) {
+                sender.sendMessage(Component.text("That player must be online."));
+                return true;
+            }
+
+            UUID id = target.getUniqueId();
+
+            if (safePlayers.contains(id)) {
+                sender.sendMessage(Component.text(
+                    "That player is protected by /safenick. Use /unsafenick first."
+                ));
+                return true;
+            }
+
+            removeOldNickname(id);
+            originalNames.putIfAbsent(id, target.getName());
+
+            String nick = generateUniqueNick();
+
+            nicknames.put(id, nick);
+            customPlayers.add(id);
+            unnickedPlayers.remove(id);
+
+            applyNick(target, nick);
+            saveState();
+
+            sender.sendMessage(Component.text(
+                target.getName() + " received the random nickname " + nick + "."
+            ));
+
+            return true;
+        }
+
+        // /nickall - Nick everyone except protected or manually unnicked players.
         if (cmd.equals("nickall")) {
             nickingActive = true;
 
@@ -304,7 +351,9 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 UUID id = player.getUniqueId();
 
-                if (safePlayers.contains(id) || customPlayers.contains(id)) {
+                if (safePlayers.contains(id) ||
+                    customPlayers.contains(id) ||
+                    unnickedPlayers.contains(id)) {
                     continue;
                 }
 
@@ -328,8 +377,10 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
+        // /unnick or /unnick <player>
         if (cmd.equals("unnick")) {
 
+            // Unnick everyone and turn off automatic nicking.
             if (args.length == 0) {
                 nickingActive = false;
 
@@ -340,6 +391,7 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
                 nicknames.clear();
                 originalNames.clear();
                 customPlayers.clear();
+                unnickedPlayers.clear();
                 usedNames.clear();
 
                 saveState();
@@ -364,16 +416,18 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
                 UUID id = target.getUniqueId();
 
                 restore(target);
+                removeOldNickname(id);
 
-                nicknames.remove(id);
                 originalNames.remove(id);
                 customPlayers.remove(id);
-                safePlayers.add(id);
+
+                // Keep this player unnicked without adding them to safe-players.
+                unnickedPlayers.add(id);
 
                 saveState();
 
                 sender.sendMessage(Component.text(
-                    target.getName() + " has been unnicked and protected."
+                    target.getName() + " has been unnicked."
                 ));
 
                 return true;
@@ -383,8 +437,8 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
+        // /customnick <player> <nickname>
         if (cmd.equals("customnick")) {
-
             if (args.length != 2) {
                 sender.sendMessage(Component.text(
                     "Usage: /customnick <player> <nickname>"
@@ -419,18 +473,21 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
                 return true;
             }
 
-            originalNames.putIfAbsent(id, target.getName());
-
-            String oldNick = nicknames.put(id, nick);
-
-            if (oldNick != null) {
-                usedNames.remove(oldNick.toLowerCase(Locale.ROOT));
+            if (safePlayers.contains(id)) {
+                sender.sendMessage(Component.text(
+                    "That player is protected by /safenick. Use /unsafenick first."
+                ));
+                return true;
             }
 
+            originalNames.putIfAbsent(id, target.getName());
+            removeOldNickname(id);
+
+            nicknames.put(id, nick);
             usedNames.add(nick.toLowerCase(Locale.ROOT));
 
             customPlayers.add(id);
-            safePlayers.remove(id);
+            unnickedPlayers.remove(id);
 
             applyNick(target, nick);
             saveState();
@@ -442,8 +499,8 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
             return true;
         }
 
+        // /safenick and /unsafenick
         if (cmd.equals("safenick") || cmd.equals("unsafenick")) {
-
             if (args.length != 1) {
                 sender.sendMessage(Component.text(
                     "Usage: /" + cmd + " <player>"
@@ -461,14 +518,9 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
 
             if (cmd.equals("safenick")) {
                 safePlayers.add(id);
-
-                String oldNick = nicknames.remove(id);
-
-                if (oldNick != null) {
-                    usedNames.remove(oldNick.toLowerCase(Locale.ROOT));
-                }
-
+                removeOldNickname(id);
                 customPlayers.remove(id);
+                unnickedPlayers.remove(id);
 
                 if (online != null) {
                     restore(online);
@@ -487,7 +539,8 @@ public final class RandomNicknames extends JavaPlugin implements Listener {
                     args[0] + " is no longer protected from nicknames."
                 ));
 
-                if (online != null && nickingActive) {
+                if (online != null && nickingActive &&
+                    !unnickedPlayers.contains(id)) {
                     applyIfNeeded(online);
                 }
             }
